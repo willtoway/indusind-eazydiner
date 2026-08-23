@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IndusInd × EazyDiner — Live Restaurant Offers</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:#0f0f23;color:#e7e7ef;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header{padding:24px 32px;background:linear-gradient(135deg,#1a1a3e,#2d1b4e,#1a1a3e);border-bottom:2px solid #6c3fb5}
+h1{margin:0;font-size:24px}.bank{color:#f0c040}.sub{color:#aaaac4;margin-top:7px;font-size:13px}
+.status{display:flex;gap:12px;flex-wrap:wrap;padding:14px 32px;background:#151530;border-bottom:1px solid #2a2a50}
+.stat{background:#1c1c40;border:1px solid #2a2a55;border-radius:8px;padding:10px 15px;min-width:135px}.v{font-size:21px;font-weight:700;color:#a78bfa}.l{font-size:10px;color:#888;text-transform:uppercase;letter-spacing:.8px}
+.filters{display:flex;gap:10px;flex-wrap:wrap;padding:14px 32px;background:#12122a;border-bottom:1px solid #2a2a50}
+input,select,button{background:#1c1c40;color:#eee;border:1px solid #393950;border-radius:6px;padding:9px 11px;font-size:13px}
+button{cursor:pointer;border-color:#8b5cf6;background:#2d1b6e}button:hover{background:#3d2b8e}
+main{display:grid;grid-template-columns:1fr 360px;min-height:70vh}.list{padding:16px 32px}.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.card{background:#171735;border:1px solid #292951;border-radius:9px;padding:14px;cursor:pointer}.card:hover{border-color:#6c3fb5}
+.top{display:flex;justify-content:space-between;gap:10px}.name{font-weight:700}.prime{font-size:10px;background:#6c3fb5;padding:4px 6px;border-radius:4px}
+.meta{font-size:12px;color:#999;margin:6px 0}.offer{color:#e6a7e6;font-size:12px;margin-top:8px}.cost{color:#f0b35c}.rating{color:#f0c040;margin-top:5px}
+.detail{border-left:1px solid #2a2a50;background:#13132c;padding:20px;position:sticky;top:0;height:max-content}.detail h2{font-size:19px}
+.row{margin:13px 0}.lbl{font-size:10px;color:#777;text-transform:uppercase}.val{margin-top:3px}
+a{color:#9aa9ff}.small{font-size:12px;color:#888}
+@media(max-width:900px){main{grid-template-columns:1fr}.detail{border-left:0;border-top:1px solid #2a2a50;position:static}.list{padding:14px}.status,.filters,header{padding-left:14px;padding-right:14px}}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="bank">IndusInd Bank</span> × EazyDiner — Live Restaurant Offers</h1>
+  <div class="sub">Source-connected dataset. The page itself never hardcodes the restaurant catalogue.</div>
+</header>
+<section class="status">
+  <div class="stat"><div id="count" class="v">—</div><div class="l">Restaurants</div></div>
+  <div class="stat"><div id="cities" class="v">—</div><div class="l">Cities</div></div>
+  <div class="stat"><div id="primeCount" class="v">—</div><div class="l">Prime</div></div>
+  <div class="stat"><div id="maxDiscount" class="v">—</div><div class="l">Max offer</div></div>
+  <div class="stat"><div id="updated" class="v">—</div><div class="l">Last update</div></div>
+</section>
+<section class="filters">
+  <select id="city"><option value="">All cities</option></select>
+  <input id="search" placeholder="Restaurant, area or hotel…">
+  <select id="sort"><option value="rating">Rating high → low</option><option value="discount">Discount high → low</option><option value="cost">Cost low → high</option><option value="name">Name A → Z</option></select>
+  <label><input id="primeOnly" type="checkbox"> Prime only</label>
+  <button id="reload">Refresh data</button>
+</section>
+<main>
+  <section class="list"><div id="message" class="small">Loading live dataset…</div><div id="cards" class="cards"></div></section>
+  <aside class="detail" id="detail"><div class="small">Select a restaurant to see details.</div></aside>
+</main>
+<script>
+let DATA=[], selected=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+function discount(s){let m=String(s||"").match(/(\d+)%/);return m?+m[1]:0}
+function render(){
+  const q=$("search").value.toLowerCase().trim(), city=$("city").value, prime=$("primeOnly").checked;
+  let rows=DATA.filter(r=>
+    (!city||r.city===city)&&(!prime||r.prime)&&
+    (!q||[r.name,r.area,r.locality,r.address,r.cuisine].join(" ").toLowerCase().includes(q))
+  );
+  const sort=$("sort").value;
+  rows.sort((a,b)=>sort==="rating"?(b.rating||0)-(a.rating||0):sort==="discount"?discount(b.offer)-discount(a.offer):sort==="cost"?(a.cost_for_two||0)-(b.cost_for_two||0):a.name.localeCompare(b.name));
+  $("count").textContent=rows.length;
+  $("cities").textContent=new Set(rows.map(r=>r.city)).size;
+  $("primeCount").textContent=rows.filter(r=>r.prime).length;
+  $("maxDiscount").textContent=(Math.max(0,...rows.map(r=>discount(r.offer))))+"%";
+  $("cards").innerHTML=rows.slice(0,300).map((r,i)=>`<article class="card" data-i="${i}">
+    <div class="top"><div class="name">${esc(r.name)}</div>${r.prime?'<span class="prime">PRIME</span>':''}</div>
+    <div class="meta">${esc(r.address)}${r.locality?" — "+esc(r.locality):""}</div>
+    <div class="rating">${r.rating?("★".repeat(Math.round(r.rating))+" "+r.rating):"No rating"}${r.review_count?` (${r.review_count} reviews)`:''}</div>
+    <div class="cost">${esc(r.cost_text||"")}</div>
+    <div class="offer">${esc(r.offer||"")}</div>
+  </article>`).join("");
+  [...$("cards").querySelectorAll(".card")].forEach((el,i)=>el.onclick=()=>show(rows[i]));
+  $("message").textContent=`Showing ${Math.min(rows.length,300)} of ${rows.length} matching restaurants.`;
+}
+function show(r){
+  $("detail").innerHTML=`<h2>${esc(r.name)}</h2>
+  <div class="row"><div class="lbl">City</div><div class="val">${esc(r.city)}</div></div>
+  <div class="row"><div class="lbl">Address</div><div class="val">${esc(r.address||"—")}</div></div>
+  <div class="row"><div class="lbl">Area / locality</div><div class="val">${esc([r.area,r.locality].filter(Boolean).join(" · ")||"—")}</div></div>
+  <div class="row"><div class="lbl">Cuisine</div><div class="val">${esc(r.cuisine||"—")}</div></div>
+  <div class="row"><div class="lbl">Cost for two</div><div class="val">${esc(r.cost_text||"—")}</div></div>
+  <div class="row"><div class="lbl">Offer</div><div class="val">${esc(r.offer||"—")}</div></div>
+  <div class="row"><div class="lbl">Prime</div><div class="val">${r.prime?"Yes":"No"}</div></div>
+  <div class="row"><div class="lbl">PayEazy</div><div class="val">${r.pay_eazy?"Yes":"No"}</div></div>
+  <div class="row"><div class="lbl">Rating</div><div class="val">${r.rating??"—"} ${r.review_count?`(${r.review_count} reviews)`:''}</div></div>
+  ${r.lat&&r.lng?`<div class="row"><a target="_blank" href="https://www.google.com/maps?q=${r.lat},${r.lng}">Open in Google Maps</a></div>`:""}
+  <div class="row"><a target="_blank" href="${esc(r.url)}">Open on EazyDiner</a></div>`;
+}
+async function load(){
+  try{
+    const res=await fetch("data/restaurants.json?ts="+Date.now(),{cache:"no-store"});
+    if(!res.ok)throw new Error("HTTP "+res.status);
+    const payload=await res.json(); DATA=payload.restaurants||[];
+    $("updated").textContent=new Date(payload.updated_at).toLocaleString();
+    const cities=[...new Set(DATA.map(r=>r.city).filter(Boolean))].sort();
+    $("city").innerHTML='<option value="">All cities</option>'+cities.map(c=>`<option>${esc(c)}</option>`).join("");
+    render();
+  }catch(e){$("message").textContent="Could not load data: "+e.message}
+}
+["city","search","sort","primeOnly"].forEach(id=>$(id).addEventListener("input",render));
+$("reload").onclick=load;
+load();
+</script>
+</body>
+</html>
